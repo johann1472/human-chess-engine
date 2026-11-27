@@ -1,0 +1,7 @@
+__pycache__/
+node_modules/
+phone/model*.onnx
+phone/test_vectors.json
+phone/game.json
+phone/board.svg
+*.npy

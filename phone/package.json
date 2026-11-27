@@ -1,0 +1,10 @@
+{
+  "name": "human-chess-engine-phone",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "chess.js": "1.4.0",
+    "onnxruntime-web": "1.31.1",
+    "stockfish": "19.0.1"
+  }
+}
