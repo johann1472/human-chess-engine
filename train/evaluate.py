@@ -20,6 +20,7 @@ import json
 import os
 import sys
 
+import numpy as np
 import torch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -73,7 +74,14 @@ def main():
     grid = list(range(450, 1700, 100))  # model input ratings (bucket centres)
     mat_hit = torch.zeros(nb, len(grid), device=dev); mat_n = torch.zeros(nb, device=dev)
     diff_top = 0.0; tvd = 0.0; ncmp = 0
-    for rows in iterate_eval(paths[::-1], 4096, dev, args.cond_positions):
+    # random sample across ALL val shards (shards are in stream order: early ones are
+    # mostly high-rated, late ones only low-rated, so a prefix/suffix would be biased)
+    allv = np.concatenate([np.load(p, mmap_mode="r").view(np.uint8).reshape(-1, 43) for p in paths])
+    pick = np.sort(np.random.default_rng(11).permutation(len(allv))[:args.cond_positions])
+    cond_rows = torch.from_numpy(allv[pick]).to(dev)
+    del allv
+    for i0 in range(0, len(cond_rows), 4096):
+        rows = cond_rows[i0:i0 + 4096]
         d = split_rows(rows)
         planes = decode_batch(d["board"], d["flags"], d["ep"])
         b = ((d["elo"].long() - lo) // w).clamp(0, nb - 1)
