@@ -100,9 +100,16 @@ def main():
     model.load_state_dict(ck["model"])
     model.eval()
     onnx_path = os.path.join(args.out, "model.onnx")
-    torch.onnx.export(model, (torch.zeros(1, NUM_PLANES, 8, 8), torch.tensor([[650., 650.]])),
-                      onnx_path, input_names=["planes", "ratings"], output_names=["policy", "value"],
-                      opset_version=17, do_constant_folding=True, dynamo=False)
+    ex_args = (torch.zeros(1, NUM_PLANES, 8, 8), torch.tensor([[650., 650.]]))
+    try:
+        torch.onnx.export(model, ex_args, onnx_path, input_names=["planes", "ratings"],
+                          output_names=["policy", "value"], opset_version=17,
+                          do_constant_folding=True, dynamo=False)
+    except Exception as e:  # newer torch: fall back to the dynamo exporter
+        print("legacy ONNX export failed, using dynamo exporter:", e, flush=True)
+        prog = torch.onnx.export(model, ex_args, input_names=["planes", "ratings"],
+                                 output_names=["policy", "value"], opset_version=18, dynamo=True)
+        prog.save(onnx_path)
     report = dict(step=ck.get("step"), config=ck["config"],
                   onnx_bytes=os.path.getsize(onnx_path))
     sess = ort_session(onnx_path)

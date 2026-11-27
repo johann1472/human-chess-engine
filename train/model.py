@@ -102,9 +102,8 @@ def decode_batch(board_u8, flags_u8, ep_u8):
     bits = torch.stack([(f >> i) & 1 for i in range(5)], 1).float()      # B,5
     castle = bits[:, :4, None].expand(B, 4, 64)
     ep = ep_u8.long()
-    ep_plane = torch.zeros(B, 1, 64, device=board_u8.device)
-    has = ep != 255
-    ep_plane[has, 0, 40 + ep[has]] = 1.0
+    ep_sq = torch.where(ep == 255, torch.full_like(ep, 64), 40 + ep.clamp(max=7))
+    ep_plane = F.one_hot(ep_sq, 65)[:, None, :64].float()       # no boolean indexing (compile-friendly)
     black = bits[:, 4:5, None].expand(B, 1, 64)
     ones = torch.ones(B, 1, 64, device=board_u8.device)
     return torch.cat([pieces, castle, ep_plane, black, ones], 1).reshape(B, NUM_PLANES, 8, 8)
