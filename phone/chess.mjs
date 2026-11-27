@@ -198,9 +198,12 @@ try {
     const u = user.startsWith('b') ? 'b' : 'w';
     const game = new Chess();
     const prev = existsSync(STATE) ? JSON.parse(readFileSync(STATE, 'utf8')) : {};
-    botState(prev); // keep bot/user ratings across games
+    botState(prev); // keep the user's rating and temperature across games
+    // bot starts 30 above the user's stored rating (650 if unknown)
+    BOT.botRating = BOT.userRating ? hce.clampRating(BOT.userRating + 30) : hce.DEFAULT_BOT_RATING;
     save(game, u);
-    report(game, u, null, 'New game started.');
+    report(game, u, null, `New game started. Bot rating ${BOT.botRating}` +
+      (BOT.userRating ? ` (user ${BOT.userRating} + 30).` : ' (user rating unknown).'));
   } else {
     const st = load();
     if (!st) throw new Error('No game in progress. Start one with: node chess.mjs new [white|black|random]');
@@ -219,7 +222,7 @@ try {
       save(game, user);
       report(game, user, null, `Played ${m.san}.`);
     } else if (cmd === 'bot') {
-      if (st.over || game.isGameOver()) throw new Error('The game is over. Start a new one with: node chess.mjs new');
+      if (st.over || game.isGameOver()) throw new Error(`The game is over (${status(game, st.over)}). Don't move; announce the result. New game: node chess.mjs new`);
       if (game.turn() === user) throw new Error("It's the user's turn, not the assistant's.");
       const state = { ...BOT, botColor: user === 'w' ? 'b' : 'w' };
       const r = await hce.bot(game, state, arg, arg2);

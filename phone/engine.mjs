@@ -58,10 +58,23 @@ function softmax(xs) {
   return e.map((v) => v / s);
 }
 
+// Deterministic stand-in for the ONNX session (HCE_MODEL=mock): pseudo-random logits from the planes.
+class MockSession {
+  async run({ planes, ratings }) {
+    let h = 2166136261;
+    for (let i = 0; i < planes.data.length; i++) if (planes.data[i]) h = Math.imul(h ^ i, 16777619);
+    h ^= ratings.data[0] | 0;
+    const policy = new Float32Array(POLICY_SIZE);
+    for (let i = 0; i < POLICY_SIZE; i++) { h = Math.imul(h ^ (h >>> 13), 1274126177); policy[i] = ((h >>> 0) % 1000) / 250; }
+    return { policy: { data: policy }, value: { data: Float32Array.from([0.2, 0.1, ((h >>> 0) % 100) / 50]) } };
+  }
+}
+
 export class HumanEngine {
   static async load(modelPath = process.env.HCE_MODEL || join(HERE, 'model.onnx')) {
     ort.env.wasm.numThreads = Number(process.env.HCE_THREADS || 1);
     ort.env.logLevel = 'error';
+    if (modelPath === 'mock') return new HumanEngine(new MockSession()); // for testing without a model
     const session = await ort.InferenceSession.create(readFileSync(modelPath), {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all',

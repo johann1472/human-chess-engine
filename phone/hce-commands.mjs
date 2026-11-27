@@ -58,10 +58,16 @@ export async function bot(chess, state, ratingArg, tempArg) {
   const top = r.moves.slice(0, 5).map((m) => `${m.san} ${pct(m.p)}`).join(', ');
   const after = new Chess(chess.fen());
   after.move(r.move.san);
+  // bot's win chance after its move (value head, from the user's side to move)
+  let botWin;
+  if (after.isCheckmate()) botWin = 1;
+  else if (after.isDraw()) botWin = 0.5;
+  else botWin = 1 - (await eng.analyze(after, { rating: oppRating, oppRating: rating })).win;
   const text = [
     `Bot (${rating}, temp ${temperature}) plays: ${r.move.san}  [${pct(r.move.p)} of ${rating}s would]`,
     `Top 5: ${top}`,
-    `Material after move: ${material(after)} | bot win chance before move: ${pct(r.win)}`,
+    `Material after move: ${material(after)}`,
+    `Bot win chance: ${pct(botWin)} (user ${pct(1 - botWin)})`,
   ].join('\n');
   return { san: r.move.san, text };
 }
@@ -167,12 +173,15 @@ export async function explain(chess, state, moveArg, { movetime = Number(process
     sf.quit();
   }
 
+  // name both sides explicitly; win values are from the mover's view
+  const moverIsBot = (state.botColor ?? mover) === mover;
+  const winLine = (w) => (moverIsBot ? `bot ${pct(w)} (user ${pct(1 - w)})` : `bot ${pct(1 - w)} (user ${pct(w)})`);
   const moveNo = `${Math.ceil(before.moveNumber())}${mover === 'w' ? '.' : '...'}`;
   return [
-    `Explain ${moveNo} ${move.san} (${SIDE[mover]}, human model at ${rating} vs ${oppRating})`,
+    `Explain ${moveNo} ${move.san} (${SIDE[mover]} = ${moverIsBot ? 'bot' : 'user'}, human model at ${rating} vs ${oppRating})`,
     `Human: ${a.moves.slice(0, 5).map((m) => `${m.san} ${pct(m.p)}`).join(', ')} | ${move.san} played by ~${pct(mine ? mine.p : 0)} of ${rating}s`,
     `Most likely move by rating: ${compare.join(' | ')}`,
-    `Win chance (${SIDE[mover]}): ${pct(winBefore)} -> ${pct(winAfter)}`,
+    `Win chance before ${move.san}: ${winLine(winBefore)} | after: ${winLine(winAfter)}`,
     `Board: ${facts.join('; ')}`,
     sfText,
     `(${Math.round(performance.now() - t0)} ms)`,
