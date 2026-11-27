@@ -255,6 +255,8 @@ def main():
     ap.add_argument("--positions-per-bucket", type=int, default=3_400_000,
                     help="cap per 100-Elo bucket of the MOVER's rating")
     ap.add_argument("--max-positions", type=int, default=300_000_000)
+    ap.add_argument("--only-below", type=int, default=None,
+                    help="only collect movers rated below this (top-up runs for the rare low buckets)")
     ap.add_argument("--time-budget", type=float, default=0,
                     help="stop streaming after this many seconds and keep what we have (0 = no limit)")
     ap.add_argument("--elo-lo", type=int, default=400)
@@ -290,7 +292,8 @@ def main():
     cap = args.positions_per_bucket
 
     def full_set():
-        return frozenset(b for b in range(n_buckets) if state["bucket_positions"][b] >= cap)
+        return frozenset(b for b in range(n_buckets) if state["bucket_positions"][b] >= cap
+                         or (args.only_below and args.elo_lo + b * args.bucket_width >= args.only_below))
 
     t_start = time.time()
 
