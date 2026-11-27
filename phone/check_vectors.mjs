@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Verify the JS port against Python: node check_vectors.mjs [model.onnx] [test_vectors.json]
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';

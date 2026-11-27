@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # GPU job: balanced 120M subset -> in-GPU-memory training (smoke test first) -> eval -> export.
 # Started as the pod's command; log: /workspace/logs/train_$RUN.log, ends with JOB_EXIT <code>.
 set -o pipefail

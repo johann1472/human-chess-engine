@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Rolling scheduler for data-prep CPU pods (runs on your own machine, e.g. Termux).
 
 Keeps up to --slots pods running (RunPod caps concurrent CPU vCPUs per account). Every few

@@ -93,3 +93,22 @@ candidates + material), `rating <n>` (`rating <n> me` sets your own rating), `ex
 
 Environment knobs: `HCE_MODEL` (model path), `HCE_THREADS` (WASM threads, default 1),
 `HCE_SF_MS` (Stockfish time per search in `explain`, default 300), `CHESS_DIR` (where game.json lives).
+
+## License
+
+This repository uses a different license for each part:
+
+| Part | License | File |
+|---|---|---|
+| Source code (Python, JavaScript, shell scripts) | GPL-3.0-or-later | [LICENSE](LICENSE) |
+| Model weights (`model.onnx`, `model.int8.onnx`, `*.pt` checkpoints) | CC BY-SA 4.0 | [LICENSE-WEIGHTS](LICENSE-WEIGHTS) |
+| Training data | CC0 (Lichess open database, [database.lichess.org](https://database.lichess.org)) | — |
+
+- **Code:** you may use, modify and redistribute it under the GNU GPL v3 or any later version. Every
+  source file carries an `SPDX-License-Identifier: GPL-3.0-or-later` header.
+- **Weights:** you may use, share and adapt them, including commercially, as long as you give credit
+  and share adapted weights (e.g. fine-tuned or quantised) under CC BY-SA 4.0. See LICENSE-WEIGHTS
+  for the attribution text.
+- **Data:** the games come from the Lichess open database, which Lichess releases under CC0
+  (public domain dedication). No data files are included in this repository; `prep/prepare.py`
+  downloads and processes them.

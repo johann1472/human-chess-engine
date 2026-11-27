@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Chess helper for RikkaHub workspace.
 // Usage:
 //   node chess.mjs new [white|black|random]   start a game; you (the user) play this colour

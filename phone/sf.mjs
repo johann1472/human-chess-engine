@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Minimal UCI driver for the npm `stockfish` WASM build (spawned as a node child process).
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';

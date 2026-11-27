@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Export best checkpoint -> ONNX, check parity, write test vectors, optional int8.
 
   python export/export_onnx.py --ckpt /workspace/checkpoints/best.pt \

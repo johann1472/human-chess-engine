@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Shard-buffer loader: deterministic, resumable, keeps the GPU fed.
 
 Each epoch the shards are permuted; groups of `buffer_shards` shards are loaded

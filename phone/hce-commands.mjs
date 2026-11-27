@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // bot / rating / explain commands. Used by chess.mjs; kept separate so it can be
 // dropped into an existing chess.mjs with a few lines (see README "Phone integration").
 import { Chess } from 'chess.js';

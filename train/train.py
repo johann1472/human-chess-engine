@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Train HumanNet. Resumes automatically from <ckpt-dir>/last.pt.
 
   python train/train.py --train /workspace/data/train --val /workspace/data/val \

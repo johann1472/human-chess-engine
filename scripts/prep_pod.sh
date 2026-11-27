@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Run on a CPU pod. One pod per month, all writing to the shared volume:
 #   MONTH=2026-10 bash scripts/prep_pod.sh            -> /workspace/data/train_2026-10
 #   MONTH=2026-08 VAL=1 bash scripts/prep_pod.sh      -> /workspace/data/val

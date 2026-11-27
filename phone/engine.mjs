@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Human-like move prediction with the exported ONNX model (onnxruntime-web / WASM).
 // Encoding mirrors hce/encoding.py exactly - see that file for the layout.
 import { readFileSync } from 'node:fs';

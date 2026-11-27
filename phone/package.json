@@ -6,5 +6,6 @@
     "chess.js": "1.4.0",
     "onnxruntime-web": "1.31.1",
     "stockfish": "19.0.1"
-  }
+  },
+  "license": "GPL-3.0-or-later"
 }

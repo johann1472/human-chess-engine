@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Small rating-conditioned residual CNN (Maia-2 style).
 
 Inputs : planes  float32 [B, 19, 8, 8]   (hce/encoding.py)

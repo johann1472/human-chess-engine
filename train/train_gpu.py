@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """All-in-GPU-memory trainer (no CPU data loader).
 
 1. Reads every training shard once (parallel reads), draws a random subset balanced per

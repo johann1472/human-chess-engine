@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Evaluate a checkpoint on the validation set.
 
 1. top-1 / top-3 move matching per mover-rating bucket (100 Elo)

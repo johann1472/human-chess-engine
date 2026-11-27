@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Shared position/move encoding. phone/engine.mjs mirrors this exactly.
 
 Everything is from the MOVER's perspective: if Black is to move, the board is

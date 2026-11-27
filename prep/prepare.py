@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Stream Lichess monthly dumps -> balanced, compact numpy shards.
 
   curl | zstd -dc  ->  main process cuts the text into ~32 MB chunks at game

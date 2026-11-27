@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Run on the GPU pod (RunPod PyTorch image with CUDA >= 12.8).
 #   SMOKE=1 bash scripts/train_pod.sh   -> 300-step smoke test (foreground)
 #   bash scripts/train_pod.sh           -> full training + eval + export with nohup (resumable)

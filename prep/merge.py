@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Merge the manifests of several prepare.py outputs (e.g. one per pod/month) into one.
 
   python prep/merge.py --out /workspace/data/train /workspace/data/train_2026-10 /workspace/data/train_2026-09 ...
