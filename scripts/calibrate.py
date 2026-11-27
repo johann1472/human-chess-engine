@@ -268,75 +268,130 @@ def fit_elo(games, anchor_rating, anchor_value):
     return {p: float(e[ix[p]]) for p in players}
 
 
+def isotonic(y, w):
+    """Pool-adjacent-violators: non-decreasing fit of y (weights w)."""
+    blocks = [[float(v), float(wt), 1] for v, wt in zip(y, w)]
+    i = 0
+    while i < len(blocks) - 1:
+        if blocks[i][0] > blocks[i + 1][0]:
+            v1, w1, n1 = blocks[i]; v2, w2, n2 = blocks[i + 1]
+            blocks[i] = [(v1 * w1 + v2 * w2) / (w1 + w2), w1 + w2, n1 + n2]
+            del blocks[i + 1]
+            i = max(i - 1, 0)
+        else:
+            i += 1
+    out = []
+    for v, _, n in blocks:
+        out += [v] * n
+    return np.array(out)
+
+
+class HumanCurve:
+    """Monotone map metric -> human rating (isotonic fit + piecewise-linear interpolation)."""
+
+    def __init__(self, rows, key, sign):
+        # rows: [(rating, metrics)] sorted by rating; sign=+1 if metric rises with rating
+        self.r = np.array([r for r, _ in rows], float)
+        y = np.array([m[key] for _, m in rows]) * sign
+        self.y = isotonic(y, np.array([m["moves"] for _, m in rows], float))
+        self.sign = sign
+
+    def rating(self, value):
+        v = value * self.sign
+        ys, rs = self.y, self.r
+        if v <= ys[0]:
+            return float(rs[0]), "<" if v < ys[0] else ""
+        if v >= ys[-1]:
+            return float(rs[-1]), ">" if v > ys[-1] else ""
+        # flat isotonic segments: interpolate over the unique values (rating = mean of the flat block)
+        u, idx = np.unique(ys, return_inverse=True)
+        ru = np.array([rs[idx == k].mean() for k in range(len(u))])
+        return float(np.interp(v, u, ru)), ""
+
+
+def _fmt(est):
+    r, flag = est
+    return f"{flag}{r:.0f}"
+
+
 def cmd_report(a):
-    hum = json.load(open(a.human))
+    hum = {}
+    for f in a.human:
+        hum.update(json.load(open(f)))
     bot = json.load(open(a.bot))
     rng = np.random.default_rng(0)
     H = sorted(((int(k.split()[1]), v) for k, v in hum.items()), key=lambda t: t[0])
-    hr = np.array([r for r, _ in H], float)
-    lines = ["# Bot rating calibration", "",
+    hm = [(r, metrics(g)) for r, g in H]
+    curves = {k: HumanCurve(hm, k, s) for k, s in (("accuracy", 1), ("blunder", -1))}
+    lines = ["# Bot rating calibration (monotone mapping)", "",
              f"Stockfish depth {a.depth}; contested moves only (|eval| <= {a.contested} cp); human moves with < 30 s "
              "on the clock skipped. Accuracy = Lichess move-accuracy formula; inaccuracy/mistake/blunder = drop in "
              "win% of >= 5 / 10 / 15 points.", "",
-             "## Real Lichess games (2026-08, both players within the window)", "",
+             "Human-equivalent rating: isotonic (monotone) fit of the human rows, piecewise-linear interpolation "
+             "between them, no extrapolation ('<400' = weaker than the lowest human row). 90% bootstrap intervals "
+             "resample both the human and the bot games.", "",
+             "## Real Lichess games (2026-08, both players within ±75)", "",
              "| Human rating | games | moves | accuracy | ACPL | inacc/100 | mistakes/100 | blunders/100 |",
              "|---|---|---|---|---|---|---|---|"]
-    hm = {}
-    for r, games in H:
-        m = metrics(games)
-        hm[r] = m
+    for r, m in hm:
         lines.append(f"| {r} | {m['games']} | {m['moves']:,} | {m['accuracy']:.1f} | {m['acpl']:.0f} | "
                      f"{m['inaccuracy']:.1f} | {m['mistake']:.1f} | {m['blunder']:.1f} |")
+    lines += ["", "Self-check (each human row mapped through the curve): " + ", ".join(
+        f"{r}→{_fmt(curves['accuracy'].rating(m['accuracy']))}" for r, m in hm)]
 
-    def invert(val, key, sign):
-        ys = np.array([hm[int(r)][key] for r in hr]) * sign  # increasing with rating after sign
-        c = np.polyfit(hr, ys, 1)  # robust: linear fit of the human curve
-        return (val * sign - c[1]) / c[0]
+    def boot(games, key):
+        vals = []
+        for _ in range(a.boots):
+            hb = []
+            for r, g in H:
+                hb.append((r, metrics([g[i] for i in rng.integers(0, len(g), len(g))])))
+            c = HumanCurve(hb, key, 1 if key == "accuracy" else -1)
+            mm = metrics([games[i] for i in rng.integers(0, len(games), len(games))])
+            vals.append(c.rating(mm[key])[0])
+        return np.percentile(vals, [5, 95])
 
-    lines += ["", "## Bot self-play (same setting on both sides) vs the human curve", "",
-              "Human-equivalent rating = the rating at which real players show the same accuracy "
-              "(linear fit through the human rows above), 90% bootstrap interval over games.", "",
-              "| Bot setting | temp | games | accuracy | ACPL | blunders/100 | human-equivalent (accuracy) | "
-              "human-equivalent (blunders) |", "|---|---|---|---|---|---|---|---|"]
-    rows = []
-    for k, games in bot.items():
+    lines += ["", "## Bot self-play (same setting on both sides)", "",
+              "| Model input | temp | games | accuracy | blunders/100 | plays like (accuracy) | 90% CI | "
+              "plays like (blunders) |", "|---|---|---|---|---|---|---|---|"]
+    grid = []
+    for k in sorted(bot, key=lambda k: (int(k[3:].split("@T")[0]), -float(k.split("@T")[1]))):
         r, t = int(k[3:].split("@T")[0]), float(k.split("@T")[1])
-        m = metrics(games)
-        est_a = invert(m["accuracy"], "accuracy", 1)
-        est_b = invert(m["blunder"], "blunder", -1)
-        boots_a, boots_b = [], []
-        for _ in range(300):
-            gs = [games[i] for i in rng.integers(0, len(games), len(games))]
-            mm = metrics(gs)
-            boots_a.append(invert(mm["accuracy"], "accuracy", 1))
-            boots_b.append(invert(mm["blunder"], "blunder", -1))
-        qa, qb = np.percentile(boots_a, [5, 95]), np.percentile(boots_b, [5, 95])
-        rows.append((r, t))
-        lines.append(f"| {r} | {t} | {m['games']} | {m['accuracy']:.1f} | {m['acpl']:.0f} | {m['blunder']:.1f} | "
-                     f"**{est_a:.0f}** ({qa[0]:.0f}–{qa[1]:.0f}) | {est_b:.0f} ({qb[0]:.0f}–{qb[1]:.0f}) |")
+        m = metrics(bot[k])
+        ea, eb = curves["accuracy"].rating(m["accuracy"]), curves["blunder"].rating(m["blunder"])
+        ci = boot(bot[k], "accuracy")
+        grid.append(dict(input=r, temp=t, est=ea[0], flag=ea[1]))
+        lines.append(f"| {r} | {t} | {m['games']} | {m['accuracy']:.1f} | {m['blunder']:.1f} | **{_fmt(ea)}** | "
+                     f"{ci[0]:.0f}–{ci[1]:.0f} | {_fmt(eb)} |")
 
-    if a.ladder and os.path.exists(a.ladder):
-        L = json.load(open(a.ladder))
-        el = fit_elo(L["games"], 1100, 1100)
-        pairs = collections.defaultdict(lambda: [0.0, 0])
-        for w_, b_, res in L["games"]:
-            s = {"1-0": 1.0, "0-1": 0.0}.get(res, 0.5)
-            lo, hi = sorted((w_, b_))
-            pairs[(lo, hi)][0] += s if w_ == hi else 1 - s  # score of the higher setting
-            pairs[(lo, hi)][1] += 1
-        lines += ["", f"## Ladder (bot vs bot, temp {L['temp']}): relative strength of the settings", "",
-                  "Elo fitted from all games, anchored at setting 1100 = 1100. A perfectly calibrated "
-                  "scale gives measured ≈ setting.", "", "| Setting | measured Elo | Δ to setting |", "|---|---|---|"]
-        for p in sorted(el):
-            lines.append(f"| {p} | {el[p]:.0f} | {el[p] - p:+.0f} |")
-        lines += ["", "| Pair | games | score of higher setting | Elo diff (95% CI) | nominal diff |",
-                  "|---|---|---|---|---|"]
-        for (lo, hi), (sc, n) in sorted(pairs.items()):
-            p = sc / n
-            se = math.sqrt(max(p * (1 - p), 1e-4) / n)
-            el_ = lambda q: -400 * math.log10(1 / min(max(q, 1e-3), 1 - 1e-3) - 1)  # noqa: E731
-            lines.append(f"| {hi} vs {lo} | {n} | {p:.0%} | {el_(p):+.0f} ({el_(p - 1.96 * se):+.0f} to "
-                         f"{el_(p + 1.96 * se):+.0f}) | +{hi - lo} |")
+    # calibration table: for each desired rating, per input interpolate the temperature that reaches it,
+    # then pick the input whose temperature is closest to 1.0 (most human-like error mix).
+    targets = list(range(a.table_lo, a.table_hi + 1, 50))
+    table = []
+    by_input = collections.defaultdict(list)
+    for g in grid:
+        if not g["flag"]:
+            by_input[g["input"]].append((g["temp"], g["est"]))
+    for d in targets:
+        best = None
+        for r, pts in by_input.items():
+            pts = sorted(pts)  # by temp ascending -> est descending (lower temp = stronger)
+            ts = np.array([p[0] for p in pts]); es = np.array([p[1] for p in pts])
+            if len(pts) < 2 or not (es.min() <= d <= es.max()):
+                continue
+            order = np.argsort(es)
+            t = float(np.interp(d, es[order], ts[order]))
+            cand = (abs(1 - t), abs(r - d), r, round(t, 3))
+            best = min(best, cand) if best else cand
+        if best:
+            table.append(dict(target=d, input=best[2], temp=best[3]))
+    lines += ["", "## Calibration table (desired strength → model input + temperature)", "",
+              "| Plays like | model input | temperature |", "|---|---|---|"]
+    lines += [f"| {e['target']} | {e['input']} | {e['temp']:.2f} |" for e in table]
+    missing = [d for d in targets if d not in {e['target'] for e in table}]
+    if missing:
+        lines.append(f"\nNot reachable within the measured grid: {missing}")
+    json.dump(dict(note="desired human-equivalent rating -> model rating input + sampling temperature; "
+                        "from scripts/calibrate.py report", table=table), open(a.table_out, "w"), indent=1)
     open(a.out, "w").write("\n".join(lines) + "\n")
     log("\n".join(lines))
 
@@ -359,8 +414,10 @@ def main():
     c.add_argument("--stockfish", default="stockfish"); c.add_argument("--depth", type=int, default=12)
     c.add_argument("--max-plies", type=int, default=160); c.add_argument("--contested", type=int, default=500)
     c.add_argument("--workers", type=int, default=os.cpu_count())
-    c = sp.add_parser("report"); c.add_argument("--human", required=True); c.add_argument("--bot", required=True)
-    c.add_argument("--ladder"); c.add_argument("--out", required=True)
+    c = sp.add_parser("report"); c.add_argument("--human", required=True, nargs="+"); c.add_argument("--bot", required=True)
+    c.add_argument("--out", required=True); c.add_argument("--table-out", required=True)
+    c.add_argument("--table-lo", type=int, default=400); c.add_argument("--table-hi", type=int, default=1600)
+    c.add_argument("--boots", type=int, default=300)
     c.add_argument("--depth", type=int, default=12); c.add_argument("--contested", type=int, default=500)
     a = ap.parse_args()
     {"ladder": cmd_ladder, "selfplay": cmd_selfplay, "humans": cmd_humans, "analyze": cmd_analyze,
